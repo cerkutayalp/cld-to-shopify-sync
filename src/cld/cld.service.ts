@@ -465,9 +465,14 @@ export class CldService {
     } catch (error: any) {
       //4 print
       // console.log("PLACE_ORDER: ERROR [4] CLD order with status:", JSON.stringify(error.response?.data));
+      // CLD puts the reason (e.g. validation errors) in the response body.
+      const detail = error.response?.data
+        ? ` — ${JSON.stringify(error.response.data.errors ?? error.response.data)}`
+        : "";
       this.loggerService.error(
-        `❌ Failed to place order in CLD: ${error.message}`,
+        `❌ Failed to place order in CLD: ${error.message}${detail}`,
       );
+      if (detail) error.message += detail;
       throw error;
     }
   }

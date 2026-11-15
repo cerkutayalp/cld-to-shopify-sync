@@ -23,7 +23,13 @@ export function mapShopifyOrderToCldOrderPayload(
       firstName: order.customer?.first_name,
       lastName: order.customer?.last_name,
       email: order.customer?.email,
-      phone: order.customer?.phone || "",
+      // CLD rejects an empty phone with a 400, so use whichever one Shopify has.
+      phone:
+        order.customer?.phone ||
+        order.shipping_address?.phone ||
+        order.billing_address?.phone ||
+        order.phone ||
+        "",
       fax: "",
     },
     cartId: cleanCartId,

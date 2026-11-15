@@ -750,6 +750,22 @@ export class ShopifyStockSyncService {
           const cldCart = await this.cldService.getCldCart(cartId);
           console.log("🛍️ CLD Cart Content:", cldCart);
 
+          // CLD can answer cart/add with 200 and silently leave an item out
+          // (unknown / non-orderable article). Never place a partial or empty order.
+          const cartSkus = new Set(
+            (cldCart?.items ?? []).map((i: any) =>
+              String(i?.articleId ?? "").trim(),
+            ),
+          );
+          const missingSkus = [
+            ...new Set<string>(cldItems.map((i: any) => i.sku)),
+          ].filter((sku) => !cartSkus.has(sku));
+          if (missingSkus.length > 0) {
+            throw new Error(
+              `CLD cart ${cartId} is missing SKU(s) ${missingSkus.join(", ")} after cart/add — order not placed`,
+            );
+          }
+
           // ------------------------
           // 6. PREPARE ORDER PAYLOAD
           // ------------------------
