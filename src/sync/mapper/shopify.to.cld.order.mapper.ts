@@ -1,6 +1,18 @@
 import { ShopifyOrder } from "../../shopify/Dto/ShopifyOrderResponse";
 import { OrderPayload } from "../../cld/Dto/OrderPayload";
 
+/**
+ * Reduce a phone number to what CLD's validator accepts: digits with an
+ * optional leading "+". "0171/123 45-67" -> "01711234567". Returns "" when
+ * there are no digits at all.
+ */
+export function cleanPhone(raw: string | null | undefined): string {
+  const trimmed = String(raw ?? "").trim();
+  const digits = trimmed.replace(/\D/g, "");
+  if (!digits) return "";
+  return (trimmed.startsWith("+") ? "+" : "") + digits;
+}
+
 export function mapShopifyOrderToCldOrderPayload(
   order: ShopifyOrder,
   cartId: string,
@@ -23,13 +35,17 @@ export function mapShopifyOrderToCldOrderPayload(
       firstName: order.customer?.first_name,
       lastName: order.customer?.last_name,
       email: order.customer?.email,
-      // CLD rejects an empty phone with a 400, so use whichever one Shopify has.
+      // CLD rejects an empty or oddly formatted phone with a 400, so use the
+      // first one Shopify has that still holds digits once cleaned.
       phone:
-        order.customer?.phone ||
-        order.shipping_address?.phone ||
-        order.billing_address?.phone ||
-        order.phone ||
-        "",
+        [
+          order.customer?.phone,
+          order.shipping_address?.phone,
+          order.billing_address?.phone,
+          order.phone,
+        ]
+          .map(cleanPhone)
+          .find((phone) => phone !== "") ?? "",
       fax: "",
     },
     cartId: cleanCartId,
